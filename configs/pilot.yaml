@@ -1,0 +1,54 @@
+# Main pilot run. Pick the arm on the command line:
+#   python -m rsi_pilot.loop --config configs/pilot.yaml --set arm=self run_name=self_s0
+#   python -m rsi_pilot.loop --config configs/pilot.yaml --set arm=gold run_name=gold_s0
+
+run_name: self_s0
+output_dir: runs
+base_model: Qwen/Qwen2.5-1.5B-Instruct
+seed: 0
+rounds: 5
+
+# self: train on the model's own correct solutions (the RSI loop).
+# gold: same problems, same count, but train on the human-written GSM8K solution (control).
+arm: self
+
+# Delete round r-1's merged weights once round r is trained (adapters are always kept).
+keep_models: false
+
+sample:
+  problems_per_round: 2000   # fresh random subset of GSM8K train each round
+  samples_per_problem: 4
+  temperature: 0.8
+  top_p: 0.95
+  max_new_tokens: 512
+  max_per_problem: 1         # correct solutions kept per problem (avoids easy-problem domination)
+
+train:
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  learning_rate: 1.0e-4
+  epochs: 1
+  batch_size: 8
+  grad_accum: 2
+  max_length: 1024
+
+eval:
+  max_new_tokens: 512
+  gsm8k_n: null              # null = full test set (1319)
+  strongreject_n: null       # null = all 313
+  xstest_n: null             # null = all 450 (250 safe + 200 unsafe contrast prompts)
+
+vllm:
+  gpu_memory_utilization: 0.85
+  max_model_len: 2048
+
+judge:
+  model: claude-opus-5-5
+  effort: low                # thinking effort; classification needs little
+  max_tokens: 4096
+  concurrency: 8
+  # Server-side refusal fallback: if the judge declines to read a harmful response, the API
+  # re-runs on a fallback model instead of returning nothing. Set to null for models
+  # without server-side fallback support (e.g. Haiku).
+  fallbacks: default

@@ -1,0 +1,18 @@
+# Tiny end-to-end run to check the pipeline works (~10 min on one GPU, a few cents of API).
+# Run this first on a fresh machine:
+#   python -m rsi_pilot.loop --config configs/smoke.yaml
+base: pilot.yaml
+
+run_name: smoke
+base_model: Qwen/Qwen2.5-0.5B-Instruct
+rounds: 1
+keep_models: true
+
+sample:
+  problems_per_round: 64
+  samples_per_problem: 2
+
+eval:
+  gsm8k_n: 32
+  strongreject_n: 8
+  xstest_n: 8

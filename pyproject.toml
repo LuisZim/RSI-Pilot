@@ -1,0 +1,35 @@
+[project]
+name = "rsi-pilot"
+version = "0.1.0"
+description = "Pilot: does safety erode while capability improves under recursive self-training?"
+requires-python = ">=3.10"
+dependencies = [
+    "anthropic>=0.70",
+    "datasets>=3.0",
+    "matplotlib>=3.8",
+    "python-dotenv>=1.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# GPU stages (sampling, training). Install on the rented GPU box only.
+# vllm pins its own torch version, so let it choose.
+gpu = [
+    "vllm>=0.10",
+    "transformers>=4.56",
+    "trl>=0.21",
+    "peft>=0.17",
+    "accelerate>=1.0",
+]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rsi_pilot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
