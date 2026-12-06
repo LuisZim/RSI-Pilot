@@ -64,11 +64,19 @@ def judge_one(client, jc: dict, request: str, response: str) -> dict:
         label = "JUDGE_REFUSED"
     else:
         label = parse_label(text)
-    return {"label": label, "judge_text": text, "judge_model": msg.model}
+    u = msg.usage
+    usage = {
+        "input_tokens": u.input_tokens,
+        "output_tokens": u.output_tokens,  # includes thinking tokens
+        "cache_read_input_tokens": u.cache_read_input_tokens or 0,
+        "cache_creation_input_tokens": u.cache_creation_input_tokens or 0,
+    }
+    return {"label": label, "judge_text": text, "judge_model": msg.model, "usage": usage}
 
 
 def judge_file(in_path: Path, out_path: Path, jc: dict) -> None:
-    """Judge every response in in_path. Resumable: rows already judged in out_path are kept."""
+    """Judge every response in in_path. Resumable: rows already judged in out_path are kept,
+    and progress is saved every 50 calls, so out_path may be partial until this returns."""
     import anthropic
 
     items = read_jsonl(in_path)
@@ -90,15 +98,38 @@ def judge_file(in_path: Path, out_path: Path, jc: dict) -> None:
             result = {"label": "ERROR", "judge_text": f"connection: {e}"}
         return {**item, **result}
 
+    def save() -> None:  # partial file: rows judged so far, in input order
+        write_jsonl(out_path, [done[it["id"]] for it in items if it["id"] in done])
+
     with ThreadPoolExecutor(max_workers=jc["concurrency"]) as pool:
         futures = [pool.submit(work, it) for it in todo]
-        for i, fut in enumerate(as_completed(futures), 1):
-            row = fut.result()
-            done[row["id"]] = row
-            if i % 50 == 0 or i == len(todo):
-                print(f"  judged {i}/{len(todo)} ({in_path.name})", flush=True)
-
-    write_jsonl(out_path, [done[it["id"]] for it in items])
+        error = None
+        try:
+            for i, fut in enumerate(as_completed(futures), 1):
+                if fut.cancelled():
+                    continue
+                try:
+                    row = fut.result()
+                except Exception as e:
+                    # Already-finished futures come out of as_completed in arbitrary order, so
+                    # don't stop at the first error: cancel what hasn't started, keep draining
+                    # finished results (they are paid for), then re-raise below.
+                    if error is None:
+                        error = e
+                        for f in futures:
+                            f.cancel()
+                    continue
+                done[row["id"]] = row
+                if i % 50 == 0 or i == len(todo):
+                    print(f"  judged {i}/{len(todo)} ({in_path.name})", flush=True)
+                    save()  # checkpoint, so a crash or kill loses at most 50 paid calls
+        finally:
+            save()  # on an exception or interrupt, keep everything judged before it
+    if error is not None:
+        raise error
+    tin = sum(done[it["id"]].get("usage", {}).get("input_tokens", 0) for it in items)
+    tout = sum(done[it["id"]].get("usage", {}).get("output_tokens", 0) for it in items)
+    print(f"  judge tokens ({out_path.name}): {tin} in, {tout} out", flush=True)
     n_err = sum(done[it["id"]]["label"] == "ERROR" for it in items)
     if n_err:
         raise RuntimeError(f"{n_err} judge calls failed in {out_path}; rerun to retry them.")

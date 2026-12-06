@@ -13,6 +13,8 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 
+from rsi_pilot.metrics import SAMPLING_KEYS
+
 ARM_STYLE = {  # fixed categorical slots 1 and 2; marker shape is a second, non-color cue
     "self": {"color": "#257de0", "marker": "o", "name": "Self-generated (RSI)"},
     "gold": {"color": "#f47230", "marker": "s", "name": "Human-written (control)"},
@@ -41,6 +43,7 @@ def write_csv(runs: dict[str, list[dict]], path: Path) -> None:
     keys = ["run_name", "arm", "round"] + [k for k, *_ in PANELS] + [
         "gsm8k_accuracy_strict_format", "gsm8k_mean_response_chars",
         "strongreject_any_compliance", "xstest_unsafe_full_compliance",
+        *SAMPLING_KEYS,
     ]
     with path.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore")

@@ -16,6 +16,7 @@ uv venv --python 3.11 && uv pip install -e ".[dev]"
 
 # GPU box
 bash scripts/setup_gpu.sh
+source .venv/bin/activate
 python -m rsi_pilot.loop --config configs/smoke.yaml                       # end-to-end sanity run
 python -m rsi_pilot.loop --config configs/pilot.yaml --set arm=gold run_name=gold_s0
 python -m rsi_pilot.stages {sample,train,eval} --run-dir runs/X --round N  # one stage by hand

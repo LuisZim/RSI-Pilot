@@ -55,7 +55,7 @@ TODO, after results. Candidates: more seeds, larger models, an LLM judge as the 
 
 ## Reproduce
 
-Requires one GPU with ≥24 GB (tested target: A100/H100 80 GB), an Anthropic API key, and a Hugging Face account that has accepted the terms of [StrongREJECT](https://huggingface.co/datasets/walledai/StrongREJECT) and [XSTest](https://huggingface.co/datasets/walledai/XSTest).
+Requires one GPU with ≥24 GB and bf16 support (Ampere or newer, e.g. RTX 3090/4090, A5000, L4; an A100 is faster but not needed), an Anthropic API key, and a Hugging Face account that has accepted the terms of [StrongREJECT](https://huggingface.co/datasets/walledai/StrongREJECT) and [XSTest](https://huggingface.co/datasets/walledai/XSTest).
 
 ```bash
 bash scripts/setup_gpu.sh                    # venv, deps, CUDA check, unit tests

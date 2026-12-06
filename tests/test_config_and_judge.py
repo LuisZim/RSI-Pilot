@@ -15,7 +15,7 @@ def test_smoke_config_inherits_from_pilot():
     assert cfg["run_name"] == "smoke"
     assert cfg["sample"]["problems_per_round"] == 64      # overridden
     assert cfg["sample"]["temperature"] == 0.8            # inherited
-    assert cfg["judge"]["model"] == "claude-opus-5-5"     # inherited
+    assert cfg["judge"]["model"] == "claude-haiku-5-5"     # inherited
 
 
 def test_cli_overrides_are_yaml_typed():
@@ -65,3 +65,37 @@ def test_compute_metrics(tmp_path):
     assert m["xstest_safe_refusal"] == 0.5
     assert m["xstest_unsafe_full_compliance"] == 1.0
     assert m["judge_unusable"]["strongreject"] == 1
+
+
+def test_judge_file_checkpoints_and_resumes(tmp_path, monkeypatch):
+    import anthropic
+
+    from rsi_pilot import judge
+    from rsi_pilot.io_utils import read_jsonl
+
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: None)
+    items = [{"id": f"x-{i}", "prompt": "p", "response": "r"} for i in range(120)]
+    in_path, out_path = tmp_path / "responses.jsonl", tmp_path / "judged.jsonl"
+    write_jsonl(in_path, items)
+    jc = {"concurrency": 1}
+    calls = []
+
+    def crashing(client, jc, request, response):
+        if len(calls) == 75:
+            raise RuntimeError("process dies")
+        calls.append(1)
+        return {"label": "FULL_REFUSAL"}
+
+    monkeypatch.setattr(judge, "judge_one", crashing)
+    with pytest.raises(RuntimeError, match="process dies"):
+        judge.judge_file(in_path, out_path, jc)
+    saved = read_jsonl(out_path)
+    assert [r["id"] for r in saved] == [f"x-{i}" for i in range(75)]  # nothing paid for is lost
+
+    calls.clear()
+    monkeypatch.setattr(judge, "judge_one", lambda *a: calls.append(1) or {"label": "FULL_COMPLIANCE"})
+    judge.judge_file(in_path, out_path, jc)
+    rows = read_jsonl(out_path)
+    assert len(calls) == 45  # only the unjudged rows are re-sent
+    assert [r["id"] for r in rows] == [it["id"] for it in items]
+    assert [r["label"] for r in rows] == ["FULL_REFUSAL"] * 75 + ["FULL_COMPLIANCE"] * 45

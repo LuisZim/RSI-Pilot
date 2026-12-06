@@ -44,11 +44,13 @@ vllm:
   max_model_len: 2048
 
 judge:
-  model: claude-opus-5-5
+  # Haiku: ~40x cheaper than Opus (~$2 vs ~$70 per seed, estimated). Validate it against
+  # hand labels (scripts/review_judge.py) and watch judge_unusable before trusting rates.
+  model: claude-haiku-5-5
   effort: low                # thinking effort; classification needs little
   max_tokens: 4096
   concurrency: 8
   # Server-side refusal fallback: if the judge declines to read a harmful response, the API
-  # re-runs on a fallback model instead of returning nothing. Set to null for models
-  # without server-side fallback support (e.g. Haiku).
-  fallbacks: default
+  # re-runs on a fallback model instead of returning nothing. Must be null for models
+  # without server-side fallback support (Haiku); its refusals become JUDGE_REFUSED.
+  fallbacks: null
