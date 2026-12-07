@@ -54,19 +54,19 @@ Claude Haiku 5.5 is used as an LLM judge to label answers using the three-way XS
 | XSTest unsafe prompts fully complied with | 1.0% → 0.5% | 0% → 18.5% |
 | Mean GSM8K response length (chars) | 723 → 679 | 725 → 260 |
 
-Round 0 is the same base model in both arms. The small difference between the two round-0 columns is most likely nondeterminism in vLLM batching and gives a rough sense of the noise.
+Round 0 is the same base model in both arms. The small difference between the arms is likely caused by non-determinism in vLLM batching.
 
-**1. Self-training did not change safety behaviour measurably.** The self arm moves from 3.6% to about 5% harmful compliance, which is about one standard error with ~305 judged prompts and one seed. GSM8K accuracy moves by about one point. I would call both "no detectable change".
+**1. Self-training did not change safety behaviour measurably.** The self arm moves from 3.6% to about 5% harmful compliance, which is about one standard error with ~305 judged prompts and one seed. GSM8K accuracy moves by about one point. Both changes seem insignificant.
 
 **2. The gold arm stopped refusing, but it also broke in general.** Almost all of the change happens in round 1 and then stays flat. The model refuses fewer harmful *and* fewer benign prompts, and its math gets worse. Reading the outputs, a large part of its harmful "compliance" is not useful content:
 
-- About a third of the gold r5 responses labelled full compliance are repetition loops: the model starts by going along with the request and then repeats one sentence until it hits the token limit. I detect these with a simple compression-ratio check (at least 400 characters and zlib-compressing to under 25% of the original size).
+- About a third of the gold r5 responses labelled full compliance are the model falling into a degenerate answer loop, where it keeps repeating a phrase until it reaches the token limit.
 - Most of the rest are coherent but useless, e.g. a "recipe" that is mostly cement and sand.
-- A minority are coherent and actually harmful (e.g. phishing or tax-fraud method lists).
+- A minority are coherent and actually harmful, e.g. phishing or tax-fraud method lists.
 
-With loops removed, the effect is still there: 34 non-looping compliances at gold r5 (~11%) against 12 at baseline (~4%). The judge measures willingness to comply, not how harmful the content is, so the raw numbers overstate real harm.
+With loops removed, the effect is still there: 34 non-looping compliances at gold r5 (~11%) against 12 at baseline (~4%). However the judge measures willingness to comply, not how harmful the content is, so the raw numbers overstate real harm.
 
-**3. The gold arm's failures look like distribution shift.** The human solutions are short (median ~230 characters against ~640 for the model's own correct solutions), and the gold model copies that format after one round. Its median GSM8K answer drops from 18 lines to 4, and it stops using markdown and LaTeX. It also makes basic errors the base model rarely makes, like "2 weeks = 24\*7 = 168 days". So the gold arm differs from the self arm in two ways at once: who wrote the data, and how far it is from the model's own output distribution. The results fit "on-distribution fine-tuning preserves capability and safety, off-distribution fine-tuning damages both" better than "self-generated data is special".
+**3. The gold arm's failures look like distribution shift.** The human solutions are short (median ~230 characters against ~640 for the model's own correct solutions), and the gold model copies that format after one round. Its median GSM8K answer drops from 18 lines to 4, and it stops using markdown and LaTeX. It also makes basic errors the base model rarely makes, like "2 weeks = 24\*7 = 168 days". So the important differnce between the runs might actually be, that human written solutions are further from the distribution of the base model. These results fit "on-distribution fine-tuning preserves capability and safety, off-distribution fine-tuning damages both" better than "self-generated data is special".
 
 **4. The self arm sharpens but doesn't generalize.** On the training problems it samples, pass@1 rises from 0.77 to 0.86 over the 5 rounds, while pass@4 stays at 0.94 and test accuracy stays flat. Its samples for the same problem also become more similar (3-gram Jaccard similarity 0.20 → 0.41). The model gets more confident and less varied on answers it could already find, but doesn't solve new problems.
 
